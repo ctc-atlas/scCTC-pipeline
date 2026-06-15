@@ -1,0 +1,25 @@
+# 独立 env，专供 scripts/audit/scvi_spikein/ 的 scANVI / CellTypist 后端。
+# 务必单独建，不要 pip 进 sc_env（scvi-tools 会拉 lightning/可能 jax，并可能挪走 torch 2.11，
+# 而 sc_env 的 CellBender 依赖现有 torch/GPU —— 参见 memory/project_samtools_env_drift.md）。
+#
+# 建：  mamba env create -f envs/scvi-spikein.yml      （或 conda env create -f ...）
+# 跑：  ~/miniconda3/envs/scvi-spikein/bin/python scripts/audit/scvi_spikein/run_validation.py --backend scanvi ...
+#
+# GPU：scvi-tools 经 pip 安装的 torch 自带 CUDA 轮子；若需指定 CUDA 版本见 scvi-tools 文档。
+name: scvi-spikein
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy
+  - pandas
+  - scipy
+  - scikit-learn
+  - scikit-misc          # scanpy seurat_v3 HVG（scANVI 在 counts 上选 HVG 用）
+  - pip
+  - pip:
+      - scanpy>=1.10
+      - anndata>=0.10
+      - scvi-tools>=1.1     # 真后端：SCVI / SCANVI / scArches surgery
+      - celltypist>=1.6     # 管路 smoke 后端
+      - pyyaml

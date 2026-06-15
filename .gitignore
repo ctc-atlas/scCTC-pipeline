@@ -1,0 +1,79 @@
+# Ignore scRNA raw and processed matrices
+data/*
+!data/.gitkeep
+!data/references/
+
+results/*
+!results/.gitkeep
+
+# R/Python environments
+.venv/
+.Rproj.user
+.Rdata
+.Rhistory
+
+# Docs drafts
+docs/upgrade_roadmap_v14.txt
+
+# Auto-generated clinical panel resolutions (REF derived from FASTA at load time)
+configs/clinical_panels/*.resolved.yaml
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.log
+
+# Scanpy / Python caches
+cache/
+.cache/
+__pycache__/
+*.pyc
+
+# Outputs and Scratch spaces
+output/
+scratch/
+configs/batch/run_config_*.yaml
+*.bak.*
+
+# Large binary / generated files
+*.tar.gz
+*.tar.bz2
+*.zip
+*.ttf
+*.otf
+!assets/fonts/*.ttf
+!assets/fonts/*.otf
+*.docx
+
+# AI agent state (session-local, not shareable)
+.sisyphus/
+
+# Runtime artifacts
+nohup.out
+Rplots.pdf
+clone_assignments.tsv
+auto_run.sh
+run_download_*_with_keys.sh
+configs/test_single_sample.yaml
+.opencode/oh-my-openagent.json
+# Local/generated ops launchers. Track reusable scripts, templates, and reviewed
+# job specs; keep one-off local launch/check scratch out of git.
+scripts/ops/local/
+scripts/ops/generated/
+scripts/ops/scratch/
+scripts/ops/run_local_*.sh
+scripts/ops/check_local_*.sh
+# Normal OSS deliveries use scripts/ops/jobs/download_*.env plus a private
+# root run_download_*_with_keys.sh launcher. Per-batch ops download wrappers are
+# local/generated unless explicitly force-added as exceptional audit recipes.
+scripts/ops/run_download_*.sh
+scripts/ops/check_download_*.sh
+# Normal pipeline reruns should use scripts/ops/jobs/*.env with run_job.sh.
+# Per-batch run/check pipeline wrappers are local/generated unless force-added.
+scripts/ops/run_pipeline_*.sh
+scripts/ops/check_pipeline_*.sh
+# Preprocess wrappers are per-batch operator scratch by default. Keep reusable
+# logic in run_preprocess.sh; archive exceptional tracked recipes explicitly.
+scripts/ops/run_preprocess_*.sh
+scripts/ops/check_preprocess_*.sh

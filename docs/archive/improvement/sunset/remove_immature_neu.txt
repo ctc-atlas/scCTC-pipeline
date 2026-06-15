@@ -1,0 +1,56 @@
+# Archived Raw Note — immature neutrophil CNV artifact proposal
+
+Status: SUNSET / superseded raw note. This file is preserved only as historical
+context for the later, cleaned-up TODO in
+`docs/improvement/todo/potential_gating_bug.md`. It is not a current strategy
+contract, does not define production labels, and contains informal wording that
+should not be reused in reports or code comments.
+
+---
+
+1. 治标（代码补丁）：在 CTC 判定树中实装“免疫印记降级门”
+
+完全赞同你的方案，不要等 V14c 的审计，直接在判定 Final_Subtype 的核心逻辑（通常在 07_cell_typing.R 左右的位置）里，强行插入一道降级/拦截网。
+
+修改逻辑演示：
+在把细胞正式加冕为 CTC / LP-CTC 之前，先过一遍全局的免疫印记检查：
+R
+
+# 1. 确保在 *所有* 细胞（包含恶性候选池）上全局计算免疫负荷
+global_is_hema_artifact <- (v$im_neu > im_neu_thr) | (im_neu_burden > warning_thr)
+# 加上你新发现的 DEFA3, MPO, ELANE 等字典，此时它们会发挥巨大威力
+
+# 2. 在 Final_Subtype 赋值逻辑（如 dplyr::case_when）中，将拦截放在最高优先级
+Final_Subtype = dplyr::case_when(
+  # [最高优先级拦截]：拿着高 CNV 门票，但满身造血颗粒味的假阳性
+  is_candidate_by_cnv & global_is_hema_artifact ~ "MDSC_like_Artifact", 
+  
+  # 原有的恶性通道（此时进来的才是真正干净的 CNV 细胞）
+  is_classic_ctc ~ "CTC",
+  is_lp_ctc ~ "LP-CTC",
+  is_unresolved ~ "Tumor-like Unresolved",
+  
+  TRUE ~ "WBC"
+)
+
+好处：这 11 个幽灵细胞会被精准剥夺恶性身份，关进 MDSC_like_Artifact（髓系来源抑制细胞假阳性）这个专属笼子里。这比直接扔掉有价值得多，因为晚期 SCLC 患者爆发出大量 MDSC 本身就是一个明确的临床指征。
+2. 治本（底层拔根）：为什么它们会有 CNV 信号？（强烈建议！）
+
+我们再往深层想一步：它们凭什么能拿到 InferCNV 的高分 VIP 门票？ 这其实是单细胞分析中一个极具迷惑性的陷阱——“成簇基因的转录爆发（Transcriptional Bursting of Clustered Genes）”。
+
+仔细看你刚才 Pseudobulk 跑出来的 Top 基因，它们在人类染色体上是高度物理聚集的：
+
+    ELANE, PRTN3, AZU1 紧密簇集在 chr19p13.3
+
+    S100A8, S100A9 簇集在 chr1q21
+
+    DEFA1, DEFA3 簇集在 chr8p23
+
+当这些未成熟粒细胞疯狂转录初级颗粒时，InferCNV 的**滑动窗口平滑算法（Smoothing）**经过这些区域，会被庞大的局部表达量彻底欺骗，它会误以为这几个细胞的 19p、1q 和 8p 发生了真实的染色体扩增，从而给出了极高的假阳性 CNV 分数！
+
+终极解法：建立 InferCNV 专属的“髓系狂暴黑名单”
+就像大家跑单细胞都会把 B 细胞和 T 细胞的免疫球蛋白（IgH/K/L）和 HLA 区域拉黑一样。针对容易产生大量未成熟中性粒细胞的样本，你必须在跑 InferCNV 之前，直接从 Count Matrix 的行名 (Rownames) 中剔除这些基因：
+exclude_genes <- c("ELANE", "PRTN3", "AZU1", "MPO", "S100A8", "S100A9", "DEFA1", "DEFA3", "DEFA4", "LYZ", "LCN2")
+
+效果是核弹级的：
+删掉这些基因对推断 SCLC 真实的 13q/17p 缺失毫无影响，但这 11 个细胞的假阳性 CNV 信号会瞬间崩盘归零！它们从一开始连进入 VIP 通道的资格都没有，直接安安静静地躺在 WBC 的背景里。

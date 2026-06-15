@@ -1,0 +1,38 @@
+scRNA CTC / Malignancy Analysis Pipeline
+Copyright 2026 The scRNA-ana authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+================================================================================
+Bundled third-party material
+================================================================================
+
+Noto Sans SC fonts  (assets/fonts/NotoSansSC-Regular.ttf, NotoSansSC-Bold.ttf)
+  © The Noto Project Authors. Licensed under the SIL Open Font License 1.1.
+  https://github.com/notofonts/noto-cjk  —  https://openfontlicense.org
+
+GENCODE v19 gene positions  (references/gencode_v19_gene_pos.txt)
+  Derived from GENCODE (https://www.gencodegenes.org/). GENCODE annotation is
+  freely available; this file is a reformatted gene-position table used for
+  InferCNV gene ordering.
+
+================================================================================
+External tools orchestrated by this pipeline (NOT redistributed here)
+================================================================================
+
+This software invokes the following tools as external programs; each is
+distributed separately under its own license and is not included in this
+repository:
+
+  STARsolo (STAR), CellBender, Seurat, InferCNV, Numbat, SCEVAN, scvi-tools,
+  samtools, and standard R / Bioconductor and Python scientific packages.
+
+Reference gene sets (e.g. MSigDB Hallmark) are NOT redistributed; see
+data/references/README.md for how to obtain them under their own licenses.
+
+================================================================================
+Data
+================================================================================
+
+No patient data, sample manifests, or clinical metadata are included in this
+repository. Example configurations use synthetic placeholder samples.

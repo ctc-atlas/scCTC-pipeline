@@ -1,0 +1,58 @@
+# =============================================================================
+# example_run_config.yaml — synthetic example configuration (NO real data)
+# =============================================================================
+# This is a schema example. Real sample manifests, patient identifiers, and
+# clinical metadata are intentionally NOT included in this open-source release.
+# Replace the synthetic entries below with your own samples.
+#
+# Run:  bash run_pipeline.sh --config configs/example_run_config.yaml
+# =============================================================================
+
+# Output root: every sample writes to <out_dir>/<sample_id>/...
+out_dir: /path/to/scRNA-results
+
+# ---------------------------------------------------------------------------
+# Samples. Each entry describes one library.
+#   id            : unique sample/library accession (your own lab code)
+#   platform      : droplet | microwell   (drives platform-specific handling)
+#   matrix_raw    : STARsolo raw count matrix dir (10x mtx layout)
+#   bam_path      : aligned BAM (optional; needed for BAM-layer steps)
+#   sample_class  : patient | healthy | spike_in
+#   disease / target_tumor_type : free-text / controlled label (optional)
+# ---------------------------------------------------------------------------
+samples:
+  - id: EXAMPLE-DROPLET-1
+    platform: droplet
+    matrix_raw: /path/to/starsolo_output/EXAMPLE-DROPLET-1/EXAMPLE-DROPLET-1.Solo.out/GeneFull_Ex50pAS/raw
+    bam_path: /path/to/starsolo_output/EXAMPLE-DROPLET-1/EXAMPLE-DROPLET-1.Aligned.sortedByCoord.out.bam
+    sample_class: patient
+    target_tumor_type: non_small_cell_lung_cancer
+
+  - id: EXAMPLE-MICROWELL-1
+    platform: microwell
+    matrix_raw: /path/to/starsolo_output/EXAMPLE-MICROWELL-1/EXAMPLE-MICROWELL-1.Solo.out/GeneFull_Ex50pAS/raw
+    bam_path: /path/to/starsolo_output/EXAMPLE-MICROWELL-1/EXAMPLE-MICROWELL-1.Aligned.sortedByCoord.out.bam
+    sample_class: healthy
+
+# ---------------------------------------------------------------------------
+# Malignancy / anti-evidence detectors (shadow detectors run with weight 0).
+# See R/detectors/ for the full contract. scvi_ood requires a trained
+# per-platform reference (python/03c_scvi_ood.py --mode train).
+# ---------------------------------------------------------------------------
+malignancy_detectors:
+  scvi_ood:
+    kind: scvi_ood
+    enabled: false          # set true after training a reference
+    phase: shadow
+    weight: 0.0
+    reference_dir: /path/to/scRNA-results/.scvi_ood_ref/latest
+    score_column: ScVI_OOD_Score
+
+# ---------------------------------------------------------------------------
+# Thresholds. Only a few illustrative knobs are shown; see
+# R/report/shared_thresholds.R for the authoritative defaults.
+# ---------------------------------------------------------------------------
+thresholds:
+  cnv_fn_flag:
+    z_bar: 8
+    min_candidates: 3

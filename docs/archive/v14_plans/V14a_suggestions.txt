@@ -1,0 +1,91 @@
+问题 1：如何优化现有的 LP-CTC 门控？
+
+真正的 SCLC 谱系可塑性（如向 YAP1 炎症/间质型转化）确实会发生“髓系拟态（Myeloid Mimicry）”，但它们模仿的是巨噬/单核细胞或间质细胞（如表达 VIM, CD44, 吞噬基因），绝无可能从头开启骨髓造血最早期的初级颗粒基因。
+
+我们需要修筑两道防线：“颗粒蛋白一票否决权”与“克隆纯度校验”。
+1. 增设未成熟粒细胞排斥锁 (Immature_Neu)
+
+在 configs/run_config.yaml 中新增特化基因集：
+YAML
+
+Immature_Neu:
+  - MPO       # 初级颗粒 (髓过氧化物酶)
+  - ELANE     # 初级颗粒 (中性粒细胞弹性蛋白酶)
+  - PRTN3     # 蛋白酶3
+  - AZU1      # 天青杀素1
+  - CAMP      # 抗菌肽
+  - DEFA4     # 防御素
+
+2. V14 代码修正：提纯锚点与严格否决
+
+在 R/08_clinical_report.R 中修改逻辑，要求锚点克隆必须有足够的“纯正 CTC”浓度，并利用新通道实施否决：
+R
+
+# --- 补丁 A: 计算未成熟粒细胞动态阈值 ---
+dyn_thr_im_neu <- get_dynamic_threshold(v$immature_neu, anchor_mask, n_mads = 4)
+is_immature_neu <- v$immature_neu > dyn_thr_im_neu
+
+# --- 补丁 B: 提纯 Numbat 担保克隆 (拒绝极少数细胞带货全家) ---
+# 计算每个克隆中“经典 CTC/CTM”的数量与占比
+clone_classic_ctc_count <- tapply(is_ctc_base | is_ctm, meta$Numbat_Clone, sum, na.rm=TRUE)
+clone_total_count <- tapply(rep(1, nrow(meta)), meta$Numbat_Clone, sum, na.rm=TRUE)
+clone_purity <- clone_classic_ctc_count / clone_total_count
+
+# 要求克隆内至少有 3 个经典 CTC，且经典 CTC 纯度 > 5% 才能作为担保锚点
+pure_anchor_clones <- names(clone_purity)[clone_purity > 0.05 & clone_classic_ctc_count >= 3]
+
+anchor_malignant_clones <- unique(meta$Numbat_Clone[
+  (is_ctc_base | is_ctm) & 
+  !is.na(meta$Numbat_Clone) & nzchar(meta$Numbat_Clone) &
+  (meta$Numbat_Clone %in% pure_anchor_clones) # <--- 锁死锚点克隆纯度
+])
+
+# --- 更新 LP-CTC 逻辑 ---
+is_lp_ctc <- safe_logical(
+  guard_base &
+  any_hema_moat &
+  !((v$epi > dyn_thr_epi) | i_ne) &
+  !is_immature_neu &           # <--- 核心修复：一票否决未成熟粒细胞
+  !is.na(meta$Numbat_Clone) &
+  (meta$Numbat_Clone %in% anchor_malignant_clones)
+)
+
+这套组合拳打完，未成熟粒细胞会被瞬间洗净，留下来的将是真正发生间质/单核重编程的 LP-CTC 细胞。
+问题 2：专门针对 SCLC 样本，有没有更好的稀有细胞分选想法？
+
+V14 的底层设计哲学是“泛实体瘤平权”，但 SCLC 是一种极度异类的肿瘤（细胞极小、极易异质化、极易坏死）。如果未来你们以 SCLC 队列为主，我强烈建议拉出一个分支（如 SCLC-Oracle 专版），实施以下 4 项专病维度的降维打击：
+💡 构想 1：将 SCLC-P (簇细胞样) 和 SCLC-Y (间质型) 提权至“初级身份轴”
+
+在当前的 V14 中，P 型和 Y 型只在 AUCell 层进行表型打分。但实际上，这两个亚型本身就极少甚至不表达 EpCAM 和 NE 标志物。如果仅仅把它们丢给黑箱一样的 LP-CTC 机制去打捞，效率极低且容易产生假阴性。
+
+    专版重构：把 P 型（如 POU2F3, TRPM5）和 Y 型（如 YAP1, AXL）建构为并列于 v$epi 和 v$ne 的一级门控通道。
+    R
+
+    i_tuft <- v$sclc_p > dyn_thr_p
+    i_yap <- v$sclc_y > dyn_thr_y
+    # SCLC 四大亚型身份全面平权，主动抓取，而非被动打捞
+    any_sclc_identity <- (v$epi > dyn_thr_epi) | i_ne | i_tuft | i_yap
+
+💡 构想 2：有条件解禁 SCLC 的金标准 —— CD56 (NCAM1)
+
+在泛癌种管线中，NCAM1 会被外周血庞大的 NK 细胞引发海量假阳性，因此被永久剔除了。但在临床病理学上，CD56 是确诊 SCLC 最无可替代的硬核标志物。
+
+    专版重构：在 SCLC 管线中，给 CD56 挂载极致的免疫排斥锁后予以解禁。
+    R
+
+    # 只要彻底没有任何 NK 细胞或 T 细胞的核心武装，高表达 CD56 就是 SCLC
+    i_ncam1_pure <- (counts["NCAM1",] > 0) & 
+                    !(v$nk > dyn_thr_nk | counts["NKG7",] > 0 | counts["CD3D",] > 0)
+    i_ne_total <- i_ne | i_ncam1_pure # 将纯净的 CD56 并入强 NE 轴
+
+💡 构想 3：针对“燕麦细胞 (Oat cells)”的 Python 绝对特赦 (Phase 0 Amnesty)
+
+SCLC 细胞胞浆极少（核质比极高），RNA 总容量本身就很低，加上在血液循环中极易凋亡，导致单细胞捕获的线粒体（MT%）往往居高不下。在常规的单细胞 QC 中，大量真实的、预后极差的 SCLC 微栓子（CTM）直接被当成垃圾死细胞过滤掉了。
+
+    专版重构：在 Python 预处理阶段，写一个 SCLC 强保送免死协议。即使线粒体占比高达 30-40%（甚至更高），或 nFeature < 500，只要细胞呈现 SYP, INSM1, DLL3, ASCL1 中的强特征，强制设置保留并标记为 Apoptotic_SCLC。对 SCLC 而言，高凋亡是特征，不是 Bug。
+
+💡 构想 4：化敌为友，将“未成熟粒细胞”设为独立的临床靶标
+
+既然 SCLC 患者的外周血里一定会涌现被你揪出来的这群“未成熟中性粒细胞”，与其把它们当作报错的噪音删掉，不如顺水推舟，将它们单独划分为一类：Paraneoplastic_PMN_MDSC（副肿瘤多形核髓源性抑制细胞）。
+
+    临床价值：大量前沿临床研究表明，外周血这类幼稚粒细胞的丰度，与 SCLC 对免疫治疗（如 PD-L1）的耐药性、以及 Tarlatamab (DLL3 双抗) 治疗中发生 CRS（细胞因子释放综合征）的风险具有极高的相关性。在报告中单独输出这群细胞的比例，将为你们的管线平添一个极具商业和转化医学价值的全新 Biomarker。

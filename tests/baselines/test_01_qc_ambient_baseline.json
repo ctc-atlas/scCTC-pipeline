@@ -1,0 +1,19 @@
+{
+    "CTC_Dapu_Droplet": {
+        "sample": "CTC_Dapu_Droplet",
+        "total_cells_evaluated": 2367,
+        "r_passed": 2201,
+        "py_passed": 2201,
+        "concordance_rate_pct": 100.0,
+        "confusion_matrix": [
+            [
+                166,
+                0
+            ],
+            [
+                0,
+                2201
+            ]
+        ]
+    }
+}

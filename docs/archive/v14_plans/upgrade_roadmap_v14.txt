@@ -1,0 +1,94 @@
+以下是 V14 路线图的具体落地蓝图：
+Epic 1: 配置层 —— 建立纯正的神经内分泌（NE）坐标系
+
+在 configs/run_config.yaml 中，我们需要正式确立与上皮 (val_epi) 平起平坐的 val_ne（神经内分泌）身份轴。
+
+1. 基因集雕琢 (Identity_Neuroendocrine)
+
+    安全核心基因：SYP (突触素，最纯正的 NE 标志，白细胞绝不表达), CHGA, CHGB, INSM1 (极高灵敏度与特异性的 NE 核心转录因子)。
+
+    临床重磅靶点：DLL3（当前 SCLC 最火爆的 ADC/双抗药物如 Tarlatamab 的核心靶点，纳入它能直接输出伴随诊断）。
+
+    ⚠️ 致命排雷警告（生信陷阱）：绝对不能无脑加入 NCAM1 (CD56) 和 ENO2 (NSE)！ 尽管 CD56 在病理 IHC 染色中是 SCLC 的铁标，但在单细胞转录组中，它是外周血自然杀伤细胞 (NK Cell) 的特异性标志物。如果加入，成千上万的正常 NK 细胞的 val_ne 将被瞬间打爆，导致管线崩溃。
+
+2. 建立 NE 专属动态天花板 (R/08_clinical_report.R)
+沿用 V13 成熟的 anchor-aMAD 引擎：
+R
+
+# 标准天花板 (用于经典 NE-CTC)
+dyn_thr_ne <- get_dynamic_threshold(val_ne, anchor_mask, n_mads = 5)
+i_ne <- val_ne > dyn_thr_ne
+
+# 弱档嵌合破限 (用于融合了巨噬细胞、导致 NE 信号被极其稀释的 CAML/CHC)
+dyn_thr_ne_chimera <- get_dynamic_threshold(val_ne, anchor_mask, n_mads = thresholds.amad.chimera_n_mads)
+i_ne_chimera <- val_ne > dyn_thr_ne_chimera
+
+Epic 2: Phase 0 质控层 —— 针对 SCLC 的“易碎特赦”
+
+SCLC 细胞（燕麦细胞）由于恶性增殖极快，在血液中游走时极易发生缺氧坏死和凋亡。很多珍贵的 SCLC 在 CellBender 后，因为线粒体（MT%）过高被第一步就清除了。
+V13 只有 EpCAM_Score > 0.5 才能豁免高线粒体。
+
+V14 升级非线性挽救协议 (python/01_qc_ambient.py)：
+Python
+
+# 只要上皮或神经内分泌任一打分极高，即赋予高线粒体/低基因数特赦权
+is_apoptotic_tumor_rescue = (MT_percent > mt_ceiling) & ((EpCAM_Score > 0.5) | (NE_Score > 0.5))
+
+Epic 3: 核心逻辑门 —— 终末通道的“泛实体瘤化”平权
+
+这是 V14 最硬核的代码手术：把所有写死依赖 i_epi（上皮）的界碑，全部升级为 (i_epi | i_ne) 双引擎驱动。
+
+1. 重构嵌合界碑（拯救那 273 个停在 Diploid 基线的物理双胞胎）
+R
+
+# V14 将上皮嵌合核心，升级为“广义实体瘤嵌合核心”
+i_tumor_chimera <- i_epi_chimera | i_ne_chimera
+
+# V14 新版双胞融合核心：
+chimera_tumor_hema_core <- is_dbl & i_tumor_chimera & has_hema_imprint
+# 下游相应的 CHC / CAML 通道，全部依赖这个新核心
+
+收益：这直接让那些不表达 KRT，但带有微弱 SYP/INSM1/DLL3 信号的 SCLC-巨噬细胞微栓子融合体，合法突破物理锁，进入杂交细胞诊断通道！
+
+2. 重构裸露 CTC / 巨核细胞 (MGK) 基座
+SCLC 因为没有上皮，且容易吸附血小板，在 V13 极容易被当作正常巨核细胞 (is_mgk) 杀掉。
+R
+
+# 经典 CTC 基座平权
+is_ctc_base <- z_aneu & ((val_epi > dyn_thr_epi) | i_ne) & !is_dbl & !any_leuko & !fatal_trash & !is_mgk
+
+# 巨核拦截修正：必须同时缺乏上皮和NE信号，才算真巨核
+is_mgk <- (val_plt > dyn_thr_plt) & dominates_plt & !((val_epi > dyn_thr_epi) | i_ne) & ...
+
+Epic 4: 杀手锏 —— 自动化的“克隆打捞协议” (Clonal Rescue Gate) 🌟
+
+怎么合法地把那 296 个不仅没有上皮、甚至连 NE 标志都丢了，完全发生造血谱系拟态（Myeloid Mimicry）的 19 号染色体缺失细胞揪出来，同时又保证普通健康人样本不产生假阳性？
+
+这是 V14 生信哲学的巅峰：引入“克隆同源担保（Anchor Clone Inheritance）”。
+R
+
+# 步骤 1：寻找“合法担保人”
+# 从经典途径（确凿的上皮或NE途径）鉴定的铁标恶性克隆中提取 Numbat 克隆 ID
+# (比如你样本里那 26 个典型 CTC)
+anchor_malignant_clones <- unique(Numbat_Clone[(is_ctc_base | is_ctm) & !is.na(Numbat_Clone)])
+
+# 步骤 2：创立“谱系可塑性”专属分类，穿透免疫神盾
+is_lp_ctc <- guard_base & 
+             any_hema_moat &                     # 表面身披极强的白细胞伪装 (触发了神盾)
+             !((val_epi > dyn_thr_epi) | i_ne) & # 实体瘤转录程序彻底静默
+             (Numbat_Clone %in% anchor_malignant_clones) # 核心防线：拥有经典癌细胞的基因组担保！
+
+这种设计的绝妙之处在于：零 FP 风险。如果一个普通人的样本中，Numbat 算错了某个 T 细胞产生了 z_aneu 幻觉，由于这个幻觉绝对产生不了经典 CTC，它根本拿不到“担保人资格”，依然会被死死锁在 Unresolved 雷达里。只有真正的肿瘤克隆发生了重编程，才能顺藤摸瓜地把同谋全部合法捞出来，并在报告中命名为 LP-CTC (Lineage-Plasticity CTC)。
+Epic 5: AUCell 深度表型雷达扩容
+
+既然管线能抓 SCLC 了，我们在 R/07_run_aucell.R 的表型字典（Cancer Hallmarks）中必须新增对应的模块，让临床报告的学术价值直接拉满：
+
+引入 SCLC 国际四大转录亚型：
+
+    SCLC-A (ASCL1): 经典神经内分泌驱动，对化疗敏感。
+
+    SCLC-N (NEUROD1): 神经内分泌变异型，倾向 MYC 扩增，恶性度更高。
+
+    SCLC-P (POU2F3): 簇细胞（Tuft cell）样特征，非神经内分泌。
+
+    SCLC-Y (YAP1 / Inflamed): 最关键的亚型！ 炎症浸润型/间质型。这类 SCLC 上皮和 NE 特征丢失最彻底，正是发生极端谱系重编程并与巨噬细胞融合互作的元凶。

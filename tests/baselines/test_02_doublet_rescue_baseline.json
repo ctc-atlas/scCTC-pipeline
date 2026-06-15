@@ -1,0 +1,19 @@
+{
+    "CTC_Dapu_Droplet": {
+        "sample": "CTC_Dapu_Droplet",
+        "total_cells_evaluated": 2201,
+        "r_doublets": 109,
+        "py_doublets": 11,
+        "iou_similarity_pct": 2.56,
+        "confusion_matrix": [
+            [
+                2084,
+                8
+            ],
+            [
+                106,
+                3
+            ]
+        ]
+    }
+}
