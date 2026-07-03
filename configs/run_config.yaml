@@ -1,0 +1,980 @@
+# =============================================================================
+# run_config.yaml - sanitized public configuration template
+# =============================================================================
+# This file mirrors the current scRNA-ana strategy/configuration structure while
+# removing internal sample identifiers, patient metadata, and local filesystem
+# paths. Replace every /path/to/... value and every EXAMPLE-* sample entry before
+# running the pipeline on real data.
+#
+# The authoritative strategy documents referenced by this config are:
+#   - docs/rare_cell_strategy_v15.md
+#   - docs/pan_leuko_strategy_v5.md
+# =============================================================================
+
+project: scRNA-ana-public-template
+description: Sanitized public run configuration template. Replace example paths and
+  sample metadata before running.
+out_dir: /path/to/scRNA-results
+output:
+  reports_dirname: reports
+  processed_dirname: processed
+  metrics_dirname: clinical_metrics
+sample_discovery:
+  manifest_paths:
+  - configs/sample_manifest.csv
+  - configs/sample_manifest_raw.csv
+docs_contract:
+  require_sync: true
+  strategy_docs:
+  - docs/rare_cell_strategy_v15.md
+  - docs/pan_leuko_strategy_v5.md
+strategy_audit:
+  enabled: true
+  change_id: public_template_v1
+  summary: Sanitized public configuration template derived from the current internal
+    strategy contract.
+  rationale: Expose reproducible strategy parameters without releasing internal sample
+    identifiers, patient metadata, or local filesystem paths.
+  theoretical_benefit: Allows collaborators to validate configuration structure and
+    substitute their own sample manifest while preserving current analysis settings.
+  tests:
+  - YAML parse check
+  - sensitive path and sample identifier scan
+seed: 42
+pipeline_flags:
+  skip_cellbender: false
+  run_pileup_before_r: true
+samples:
+- id: EXAMPLE-PATIENT-DROPLET-1
+  platform: droplet
+  matrix_dir: /path/to/starsolo_output/EXAMPLE-PATIENT-DROPLET-1/filtered
+  matrix_raw: /path/to/starsolo_output/EXAMPLE-PATIENT-DROPLET-1/Solo.out/GeneFull/raw
+  bam_path: /path/to/starsolo_output/EXAMPLE-PATIENT-DROPLET-1/Aligned.sortedByCoord.out.bam
+  sample_class: patient
+  disease: example cancer cohort
+  target_tumor_type: non_small_cell_lung_cancer
+  patient_id: PUBLIC_EXAMPLE_PATIENT_001
+- id: EXAMPLE-HEALTHY-DROPLET-1
+  platform: droplet
+  matrix_dir: /path/to/starsolo_output/EXAMPLE-HEALTHY-DROPLET-1/filtered
+  matrix_raw: /path/to/starsolo_output/EXAMPLE-HEALTHY-DROPLET-1/Solo.out/GeneFull/raw
+  bam_path: /path/to/starsolo_output/EXAMPLE-HEALTHY-DROPLET-1/Aligned.sortedByCoord.out.bam
+  sample_class: healthy
+  disease: healthy donor
+  target_tumor_type: none
+  patient_id: PUBLIC_EXAMPLE_HEALTHY_001
+- id: EXAMPLE-SPIKEIN-MICROWELL-1
+  platform: microwell
+  matrix_dir: /path/to/starsolo_output/EXAMPLE-SPIKEIN-MICROWELL-1/filtered
+  matrix_raw: /path/to/starsolo_output/EXAMPLE-SPIKEIN-MICROWELL-1/Solo.out/GeneFull_Ex50pAS/raw
+  bam_path: /path/to/starsolo_output/EXAMPLE-SPIKEIN-MICROWELL-1/Aligned.sortedByCoord.out.bam
+  sample_class: spike_in
+  disease: healthy donor with cancer cell-line spike-in
+  target_tumor_type: breast_cancer
+  patient_id: PUBLIC_EXAMPLE_SPIKEIN_001
+thresholds:
+  identity_positive: 0.1
+  doublet_score: 0.25
+  rescue_score: 0.5
+  filter_genes_min_cells: 3
+  neu_maturation_min_cells: 200
+  amad:
+    default_n_mads: 4
+    strict_n_mads: 5
+    im_neu_n_mads: 4
+    sclc_p_n_mads: 5
+    sclc_y_n_mads: 5
+    chimera_n_mads: 2
+    plt_chimera_n_mads: 3
+    min_floor: 0.05
+    min_anchor_cells: 5
+    mad_constant: 1.4826
+  pla_burden:
+    genes:
+    - PPBP
+    - PF4
+    - ITGA2B
+    - GP9
+    - SELP
+    - GP1BA
+    aggregation: sum
+    n_mads: 5
+    min_floor: 0.0
+  endo_gold:
+    genes:
+    - CDH5
+    - VWF
+    - CLDN5
+    - ROBO4
+    - PLVAP
+    aggregation: sum
+    n_mads: 5
+    min_floor: 0.1
+  stroma_burden:
+    n_mads: 5
+    min_floor: 0.5
+  lp_ctc:
+    clone_min_count: 2
+    clone_min_purity: 0.05
+  gmm:
+    min_cells: 100
+    max_subsample: 4000
+    default_threshold: 1.0
+    min_threshold: 0.5
+    pure_base_quantile: 0.95
+    pure_base_min_cells: 10
+  cec_emt_check:
+    genes:
+    - VIM
+    - SNAI1
+    - SNAI2
+    - TWIST1
+    - ZEB1
+    - CDH2
+  cnv_verify:
+    ref_pool_size: 500
+    min_ref_cells: 100
+    min_input_cells: 10
+    z_diploid_max: 0.5
+    supreme_override_z_extreme: 11.0
+    supreme_override_z_epi: 6.0
+  cnv_evidence:
+    scevan:
+      enabled: true
+      par_cores: 4
+      FIXED_NORMAL_CELLS: false
+      min_suspect_cells: 20
+      timeout_minutes: 30
+    expression_cnv:
+      infercnv_strong_z: 4.0
+      infercnv_moderate_z: null
+    allow_expr_only_concordant_strong_labels: false
+    allow_expr_only_single_strong_labels: false
+    allow_baf_only_strong_labels: true
+    baf_cnv_high_threshold: 0.9
+    baf_cnv_moderate_threshold: 0.5
+  numbat:
+    enabled: true
+    use_internal_ref: true
+    min_ref_cells_for_lambda: 50
+    min_cells: 1
+    init_k: 3
+    max_iter: 2
+    ncores: 4
+    plot: true
+    p_cnv_threshold: 0.5
+    min_LLR: 2
+    lambdas_ref_path: /path/to/scRNA-results
+  infercnv:
+    cutoff: 0.1
+    min_ref_per_group: 10
+    window_length: 151
+    pooled_wbc_ref_path: /path/to/scRNA-results
+  cellbender:
+    fpr: 0.01
+    epochs_gpu: 150
+    epochs_cpu: 100
+platform_params:
+  droplet:
+    min.features: 300
+    mt.pattern: ^MT-
+  microwell:
+    min.features: 200
+    mt.pattern: ^MT-
+qc_thresholds:
+  max_mt_percent: 10
+  min_nfeature: 500
+  adaptive:
+    gene_floor_n_mads: 3
+    rescue_gene_floor_n_mads: 4
+    mt_ceiling_n_mads: 3
+    rescue_score_n_mads: 4
+  rescue:
+    neutrophil_markers:
+    - CXCR2
+    - CSF3R
+    - FCGR3B
+    - CEACAM8
+    ctc_epithelial_markers:
+    - EPCAM
+    - KRT8
+    - KRT18
+    - KRT19
+    ne_ctc_markers:
+    - SYP
+    - CHGA
+    - CHGB
+    - INSM1
+    - DLL3
+    - ASCL1
+    - NKX2-1
+    - UCHL1
+    - ENO2
+    - NCAM1
+    - KRT8
+    - KRT18
+    - KRT19
+    - EPCAM
+    - MKI67
+    - TOP2A
+    - PCNA
+    - MCM2
+    rescue_max_mt: 35
+    rescue_min_nfeature: 150
+doublet_rescue:
+  expected_doublet_rate: 0.05
+  macrophage_markers:
+  - CD68
+  - CD163
+  lymphocyte_markers:
+  - CD3D
+  - CD3E
+  - CD4
+  - CD8A
+  - MS4A1
+  - NCAM1
+  absolute_tumor_markers:
+    breast_cancer:
+    - ERBB2
+    - ESR1
+    - PGR
+    - MUC1
+    - AR
+    colorectal_cancer:
+    - CEACAM5
+    - PROM1
+    - LGR5
+    - ASCL2
+    small_cell_lung_cancer:
+    - SYP
+    - CHGA
+    - NCAM1
+    - ASCL1
+    - INSM1
+    non_small_cell_lung_cancer:
+    - NKX2-1
+    - NAPSA
+    - EGFR
+    - TP63
+    pancreatic_cancer:
+    - MUC5AC
+    - MUC4
+    - S100P
+    liver_cancer:
+    - AFP
+    - GPC3
+    - EPCAM
+    - CD24
+  conditional_emt_markers:
+  - VIM
+  - SNAI1
+  - SNAI2
+  - TWIST1
+  - ZEB1
+  - ZEB2
+  - CDH2
+  - CD44
+  proliferation_markers:
+  - MKI67
+  - TOP2A
+  - PCNA
+  threshold_score: 0.25
+  cnv_z_threshold: gmm
+normalization:
+  method: lognorm
+  nfeatures: 3000
+  pcs: 30
+  resolution: 0.8
+identity_axes:
+  Epithelial:
+  - EPCAM
+  - KRT8
+  - KRT18
+  - KRT19
+  - KRT7
+  - TACSTD2
+  - SFN
+  - CLDN4
+  - CLDN7
+  - MUC1
+  - CDH1
+  - LCN2
+  - KRT17
+  - KRT5
+  - DSP
+  - PKP1
+  - CD24
+  - GABRP
+  - AGR2
+  Stromal_CAF:
+  - AXL
+  - CAV1
+  - TGM2
+  - FN1
+  - SPARC
+  - COL1A1
+  - COL3A1
+  - PDGFRB
+  - MMP2
+  - POSTN
+  - LUM
+  - FAP
+  - DCN
+  - ACTA2
+  Myeloid:
+  - FTH1
+  - FTL
+  - CD74
+  - B2M
+  - S100A4
+  - S100A6
+  - CD14
+  - CD68
+  - ITGAM
+  - CD163
+  - LYZ
+  - CST3
+  - TYROBP
+  - C1QA
+  - C1QB
+  - FCGR3A
+  - FCGR1A
+  - CSF1R
+  - MSR1
+  - MRC1
+  - MARCO
+  - S100A8
+  - S100A9
+  - SPI1
+  Neutrophil:
+  - FCGR3B
+  - CXCR2
+  - CSF3R
+  - S100A8
+  - S100A9
+  - MNDA
+  - G0S2
+  - IFITM2
+  Lymphoid:
+  - CD3D
+  - CD3E
+  - TRBC1
+  - IL7R
+  - LTB
+  - CD79A
+  - MS4A1
+  - CD74
+  - NKG7
+  - GNLY
+  - CD19
+  - CD2
+  - GZMB
+  - PRF1
+  - KLRD1
+  - TRAC
+  - CD8A
+  - CD4
+  Endothelial:
+  - VWF
+  - CDH5
+  - KDR
+  - TEK
+  - NOS3
+  - CLDN5
+  - ESAM
+  - PLVAP
+  - ROBO4
+  - SCHIP1
+  - EMCN
+  - CLEC14A
+  - FLT1
+  - PGF
+  Platelet:
+  - PPBP
+  - PF4
+  - GNG11
+  - ITGA2B
+  - TUBB1
+  - SDPR
+  - GP9
+  - SPARC
+  - CLU
+  - NRGN
+  - TREML1
+  - SELP
+  - GP1BA
+  - PLEK
+  - ITGB3
+  - MPL
+  Erythroid:
+  - HBA1
+  - HBB
+  - SLC25A37
+  - ALAS2
+  - GYPA
+  - GATA1
+  - PLEK
+  - ITGA2B
+  - GATA2
+  - ZFPM1
+  - SLC4A1
+  - EPB42
+  - KLF1
+  - ANK1
+  - SNCA
+  Artifact:
+  - KRT1
+  - KRT10
+  - KRT14
+  - KRT5
+  - SBSN
+  - KRT16
+  - IVL
+  - SPRR1B
+  - LOR
+  - FLG
+  - LCE1C
+  - DSG1
+  - DSC1
+  - KRT6A
+  - KRT15
+  - KRT13
+  CAF_Core:
+  - COL1A1
+  - COL3A1
+  - FAP
+  - PDGFRB
+  - ACTA2
+  - POSTN
+  Plasma_Cell:
+  - MZB1
+  - JCHAIN
+  - IGHG1
+  - IGHA1
+  - IGKC
+  Neuroendocrine:
+  - SYP
+  - CHGA
+  - CHGB
+  - INSM1
+  - DLL3
+  Hema_Imprint:
+  - PTPRC
+  - CD34
+  - CD14
+  - ITGAM
+  - CXCR4
+  CAF_Imprint:
+  - DCN
+  - LUM
+  - POSTN
+  - PDGFRA
+  - PDGFRB
+  - THY1
+  Immature_Neu:
+  - MPO
+  - ELANE
+  - PRTN3
+  - AZU1
+  - CAMP
+  - DEFA4
+  SCLC_P:
+  - POU2F3
+  - AVIL
+  - CHAT
+  - POU2AF2
+  - DCLK1
+  - TRPM5
+  T_cell:
+  - CD3D
+  - CD3E
+  - CD3G
+  - TRAC
+  - TRBC1
+  - TRBC2
+  - CD2
+  - CD7
+  B_cell:
+  - CD79A
+  - CD79B
+  - MS4A1
+  - CD19
+  - BANK1
+  - BLNK
+  NK_cell:
+  - KLRF1
+  - FGFBP2
+  - GNLY
+  - NKG7
+  - KLRD1
+  Classical_Mono:
+  - CD14
+  - LYZ
+  - FCN1
+  - S100A8
+  - S100A9
+  - VCAN
+  - CCR2
+  NonClassical_Mono:
+  - FCGR3A
+  - MS4A7
+  - LST1
+  - LYPD2
+  - CDKN1C
+  - HES4
+  DC_cDC1:
+  - CLEC9A
+  - IRF8
+  - XCR1
+  - BATF3
+  DC_cDC2:
+  - CD1C
+  - IRF4
+  - CLEC10A
+  - FCER1A
+  DC_pDC:
+  - LAMP3
+  - CLEC4C
+  - IL3RA
+  - TCF4
+  - JCHAIN
+  Neutrophil_Mature:
+  - FCGR3B
+  - CSF3R
+  - S100A12
+  - CXCR2
+  - FPR1
+  - CEACAM3
+  - MNDA
+  Eosinophil:
+  - IL5RA
+  - SIGLEC8
+  - PRG2
+  - CLC
+  - CCR3
+  - EPX
+  - MBP
+  Basophil:
+  - MS4A2
+  - TPSAB1
+  - TPSB2
+  - CPA3
+  - HDC
+  - GATA2
+infercnv_baseline:
+  t_cell_markers:
+  - CD3D
+  - CD3E
+  - TRAC
+  b_cell_markers:
+  - MS4A1
+  - CD79A
+  - CD79B
+  nk_cell_markers:
+  - NCAM1
+  - NKG7
+  - GNLY
+  - KLRD1
+  mono_mac_markers:
+  - CD14
+  - FCGR3A
+  - CD68
+  - CD163
+  - LYZ
+  neutrophil_markers:
+  - CXCR2
+  - CSF3R
+  - FCGR3B
+  - CEACAM8
+  platelet_exclusion:
+  - PPBP
+  - PF4
+  erythrocyte_exclusion:
+  - HBB
+  - HBA1
+  - HBA2
+  leukocyte_exclusion:
+  - PTPRC
+  - FCGR3B
+  - CXCR2
+  endothelial_markers:
+  - ERG
+  - MCAM
+  - FLT1
+  - KDR
+  - ENG
+  - CDH5
+  epithelial_exclusion:
+  - EPCAM
+  - KRT8
+  - KRT18
+  - KRT19
+  max_cells_per_type: 500
+aucell:
+  tumor_subclones:
+    Luminal_ER_PR:
+    - ESR1
+    - PGR
+    - FOXA1
+    - GATA3
+    - TFF3
+    HER2_Enriched:
+    - ERBB2
+    - GRB7
+    - FGFR4
+    Basal_Like_TNBC:
+    - KRT5
+    - KRT14
+    - KRT17
+    - EGFR
+    Prostate_AR:
+    - AR
+    - KLK3
+    - NKX3-1
+    - FOLH1
+    Colorectal_Cancer:
+    - CEACAM5
+    - PROM1
+    - LGR5
+    - ASCL2
+    Small_Cell_Lung_Cancer:
+    - SYP
+    - CHGA
+    - NCAM1
+    - ASCL1
+    - INSM1
+    Non_Small_Cell_Lung_Cancer:
+    - NKX2-1
+    - NAPSA
+    - EGFR
+    - TP63
+    Pancreatic_Cancer:
+    - MUC5AC
+    - MUC4
+    - S100P
+cancer_hallmarks:
+  hypoxia:
+  - HIF1A
+  - VEGFA
+  - SLC2A1
+  - PGK1
+  - LDHA
+  - ENO1
+  - ALDOA
+  apoptosis:
+  - BAX
+  - CASP3
+  - CASP8
+  - CASP9
+  - FAS
+  - FADD
+  - APAF1
+  angiogenesis:
+  - VEGFA
+  - VEGFB
+  - VEGFC
+  - FLT1
+  - KDR
+  - ANGPT1
+  - ANGPT2
+  glycolysis:
+  - HK2
+  - PGAM1
+  - PKM
+  - ALDOA
+  - GAPDH
+  - LDHA
+  - TPI1
+  emt:
+  - VIM
+  - SNAI1
+  - SNAI2
+  - TWIST1
+  - TWIST2
+  - ZEB1
+  - ZEB2
+  - CDH2
+  proliferation:
+  - MKI67
+  - PCNA
+  - TOP2A
+  - CCND1
+  - BIRC5
+  - CDK1
+  - TYMS
+  immune_evasion:
+  - CD274
+  - PDCD1LG2
+  - IDO1
+  - TIGIT
+  - HAVCR2
+  - LAG3
+  inflammation:
+  - IL6
+  - CXCL8
+  - TNF
+  - IL1B
+  - CCL2
+  - PTGS2
+  - CXCL1
+  senescence:
+  - CDKN1A
+  - CDKN2A
+  - GLB1
+  - SERPINE1
+  - TP53
+  dna_repair:
+  - BRCA1
+  - BRCA2
+  - RAD51
+  - ATM
+  - ATR
+  - CHEK1
+  - CHEK2
+  stemness:
+  - PROM1
+  - ALDH1A1
+  - POU5F1
+  - NANOG
+  - SOX2
+  - MYC
+  - CD44
+  invasion:
+  - MMP2
+  - MMP9
+  - MMP14
+  - PLAU
+  - PLAUR
+  - CTSB
+  - CTSD
+report_phenotypes:
+  m2_macrophage_markers:
+  - CD163
+  - MRC1
+  - SPP1
+  - APOE
+  - TREM2
+  - CCL2
+  - VSIG4
+  isg_macrophage_markers:
+  - ISG15
+  - IFI6
+  - IFIT1
+  - CXCL10
+  - STAT1
+  myeloid_base:
+  - CD14
+  - FCGR3A
+  - HLA-DRA
+  - LYZ
+  ambient_mono_markers:
+  - CD14
+  - FCGR3A
+  - LYZ
+  m_mdsc_cd14:
+  - CD14
+  m_mdsc_hladr:
+  - HLA-DRA
+  - HLA-DRB1
+  - HLA-DRB5
+  n1_neutrophil:
+  - TNF
+  - IL1A
+  - IL1B
+  - CCL3
+  - CXCL9
+  - CXCL10
+  - ICAM1
+  - FAS
+  n2_neutrophil:
+  - ARG1
+  - MMP9
+  - VEGFA
+  - CXCR2
+  - CXCR4
+  - FCGR3B
+  pmn_mdsc:
+  - CD33
+  - ITGAM
+  - S100A8
+  - S100A9
+  - OLR1
+  - IL1R2
+  - CD84
+  mdsc_base:
+  - TGFB1
+  - IL10
+  - ARG1
+pan_leuko_ana:
+  cd4_t:
+  - CD4
+  cd8_t:
+  - CD8A
+  - CD8B
+  treg:
+  - FOXP3
+  - IL2RA
+  - CTLA4
+  - TIGIT
+  - TNFRSF18
+  - TNFRSF4
+  tex:
+  - PDCD1
+  - CTLA4
+  - LAG3
+  - HAVCR2
+  - TIGIT
+  - TOX
+  - CD8A
+  m_mdsc:
+  - CD14
+  - CD274
+  - PDCD1LG2
+  - IDO1
+  - LGALS9
+  - CD155
+  - VSIR
+  m_mdsc_negative_hla:
+  - HLA-DRA
+  - HLA-DRB1
+  pmn_mdsc:
+  - OLR1
+  - ARG1
+  - IL1R2
+  - CD84
+  caf_markers:
+  - COL1A1
+  - COL1A2
+  - DCN
+  - LUM
+  - FAP
+  - ACTA2
+  neu_stage_primary:
+  - MPO
+  - ELANE
+  - PRTN3
+  - AZU1
+  - DEFA4
+  - CTSG
+  neu_stage_secondary:
+  - LTF
+  - LCN2
+  - CAMP
+  - CEACAM8
+  - MMP8
+  neu_stage_mature:
+  - FCGR3B
+  - CXCR2
+  - S100A12
+  - SELL
+  - FPR1
+  v5_activated_lymphocyte:
+  - GZMK
+  - GZMB
+  - GZMA
+  - PRF1
+  - IFNG
+  - TNF
+  - NKG7
+  - GNLY
+  - CD69
+  - MKI67
+  v5_type_i_ifn:
+  - ISG15
+  - IFI6
+  - IFIT1
+  - IFIT3
+  - MX1
+  - OAS1
+  - RSAD2
+  - IFI44L
+  - USP18
+  v5_crs_signature:
+  - IL6
+  - IL1B
+  - TNF
+  - S100A8
+  - S100A9
+  - CXCL8
+  - NFKBIA
+  - IFNG
+  v5_cytotoxic_effector:
+  - GZMB
+  - PRF1
+  - NKG7
+  - GNLY
+  - KLRD1
+  - FCGR3A
+  v5_hla_loss:
+  - HLA-A
+  - HLA-B
+  - HLA-C
+  - HLA-DRA
+  - HLA-DRB1
+  v5_cycling_immune:
+  - MKI67
+  - TOP2A
+  - MCM2
+  - MCM5
+  - PCNA
+  - UBE2C
+  - BIRC5
+  v5_stress_apoptotic:
+  - HSPA1A
+  - HSPA1B
+  - DNAJB1
+  - FOS
+  - JUN
+  - JUNB
+  - DDIT3
+  - BAX
+  - BCL2L11
+  v5_hyper_ifn_alert_companion: null
+malignancy_detectors:
+  infercnv:
+    kind: cnv_expression
+    weight: 1.0
+    enabled: true
+  scevan:
+    kind: cnv_expression
+    weight: 1.0
+    enabled: true
+  numbat:
+    kind: cnv_allele
+    weight: 1.5
+    enabled: true
+  wbc_similarity:
+    kind: wbc_similarity
+    enabled: true
+    phase: shadow_v14c
+    weight: 0.0
+    reference_dir: /path/to/scRNA-results
+    score_column: WBC_Similarity_Score
+    consensus_column: WBC_Outlier_Consensus
+    gene_set_hash_column: WBC_Similarity_GeneSet_Hash
+    training_sample_manifest: configs/wbc_similarity_training_samples.yaml
+  scvi_ood:
+    kind: scvi_ood
+    enabled: true
+    phase: shadow
+    weight: 0.0
+    reference_dir: /path/to/scRNA-results
+    score_column: ScVI_OOD_Score
+    training_sample_manifest: configs/scvi_ood_training_samples.yaml
+  splice_ambient:
+    kind: splice
+    enabled: false
+    phase: shadow_v14c
+    weight: 0.0
+    backend: starsolo_velocyto
+    velocyto_dir: /path/to/scRNA-results
+    min_leuko_umi: 12
+    ambiguous_handling: exclude
+    leuko_panel:
+      version: v1_20260521
+      genes_from_identity_axes:
+      - Myeloid
+      - Lymphoid
+      - Neutrophil
+      extra:
+      - PTPRC

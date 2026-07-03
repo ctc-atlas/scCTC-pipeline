@@ -33,6 +33,7 @@ __pycache__/
 # Outputs and Scratch spaces
 output/
 scratch/
+tmp/
 configs/batch/run_config_*.yaml
 *.bak.*
 
